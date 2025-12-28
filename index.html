@@ -1,0 +1,603 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Interaktywna Wizualizacja DNA i Enzymów</title>
+    <style>
+        :root {
+            --color-A: #4CAF50; /* Adenina - Zielony */
+            --color-T: #F44336; /* Tymina - Czerwony */
+            --color-G: #2196F3; /* Guanina - Niebieski */
+            --color-C: #FFC107; /* Cytozyna - Żółty */
+            --color-U: #FF5722; /* Uracyl - Pomarańczowy (dla RNA) */
+            
+            --bg-color: #1a1a2e;
+            --text-color: #e0e0e0;
+            --backbone-color: #9e9e9e;
+            
+            /* Kolory Enzymów */
+            --enz-helicase: #E91E63; /* Różowy trójkąt */
+            --enz-primase: #9C27B0;  /* Fioletowa kropka */
+            --enz-polymerase: #00BCD4; /* Turkusowy owal */
+            --enz-ligase: #FF9800;   /* Pomarańczowy prostokąt */
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+        }
+
+        h1 {
+            text-align: center;
+            margin-bottom: 5px;
+            color: #fff;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+        }
+
+        p.subtitle {
+            text-align: center;
+            color: #aaa;
+            max-width: 600px;
+            margin-bottom: 20px;
+        }
+
+        /* --- Controls Section --- */
+        .controls {
+            background: rgba(255, 255, 255, 0.1);
+            padding: 15px;
+            border-radius: 15px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.3);
+            margin-bottom: 20px;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            justify-content: center;
+            backdrop-filter: blur(5px);
+            z-index: 100;
+        }
+
+        .btn {
+            border: none;
+            padding: 10px 20px;
+            border-radius: 8px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: transform 0.2s, filter 0.2s;
+            font-size: 0.9rem;
+            color: white;
+            text-shadow: 1px 1px 2px rgba(0,0,0,0.5);
+        }
+
+        .btn:hover { transform: scale(1.05); filter: brightness(1.2); }
+        .btn:active { transform: scale(0.95); }
+        .btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+
+        .btn-A { background-color: var(--color-A); }
+        .btn-T { background-color: var(--color-T); }
+        .btn-G { background-color: var(--color-G); }
+        .btn-C { background-color: var(--color-C); color: #333; text-shadow: none; }
+        
+        .btn-action { background-color: #673AB7; margin-left: 10px; border: 1px solid #ffffff55; }
+        .btn-reset { background-color: #607D8B; }
+
+        /* --- Legend --- */
+        .legend-container {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 20px;
+            background: rgba(0,0,0,0.2);
+            padding: 10px;
+            border-radius: 10px;
+        }
+
+        .legend-row {
+            display: flex;
+            gap: 15px;
+            font-size: 0.85rem;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+
+        .legend-item { display: flex; align-items: center; gap: 5px; }
+        .dot { width: 12px; height: 12px; border-radius: 50%; }
+
+        /* Kształty legendy enzymów */
+        .shape-helicase { width: 0; height: 0; border-left: 8px solid transparent; border-right: 8px solid transparent; border-bottom: 14px solid var(--enz-helicase); }
+        .shape-primase { width: 12px; height: 12px; background: var(--enz-primase); border-radius: 50%; border: 1px solid white; }
+        .shape-polymerase { width: 18px; height: 12px; background: var(--enz-polymerase); border-radius: 10px; }
+        .shape-ligase { width: 14px; height: 8px; background: var(--enz-ligase); border: 1px solid white; }
+
+        /* --- DNA Container --- */
+        #dna-workspace {
+            position: relative;
+            display: flex;
+            justify-content: center;
+            padding: 60px 20px 20px 20px; 
+            min-height: 300px;
+            width: 100%;
+            max-width: 800px;
+        }
+
+        .dna-molecule {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            position: relative;
+            width: 100%;
+        }
+
+        .base-pair {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 5px 0;
+            position: relative;
+            height: 30px;
+            width: 100%;
+            transition: all 0.5s ease;
+        }
+
+        /* --- Nucleotides --- */
+        .nucleotide {
+            width: 50px;
+            height: 30px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            color: white;
+            position: relative;
+            border-radius: 4px;
+            box-shadow: inset 0 0 5px rgba(0,0,0,0.3);
+            font-size: 0.9rem;
+            z-index: 10;
+            transition: background-color 0.5s ease;
+        }
+
+        .nucleotide.A { background: var(--color-A); border-radius: 8px 0 0 8px; }
+        .nucleotide.T { background: var(--color-T); border-radius: 0 8px 8px 0; }
+        .nucleotide.G { background: var(--color-G); border-radius: 8px 0 0 8px; }
+        .nucleotide.C { background: var(--color-C); border-radius: 0 8px 8px 0; color: #333; }
+        
+        /* Uracyl (RNA) */
+        .nucleotide.U { background: var(--color-U); border-radius: 0 8px 8px 0; }
+        
+        /* Styl dla startera RNA */
+        .nucleotide.rna-primer {
+            border: 2px solid white;
+            box-shadow: 0 0 8px var(--enz-primase);
+        }
+
+        .right-strand .nucleotide.A { border-radius: 0 8px 8px 0; }
+        .right-strand .nucleotide.T { border-radius: 8px 0 0 8px; }
+        .right-strand .nucleotide.G { border-radius: 0 8px 8px 0; }
+        .right-strand .nucleotide.C { border-radius: 8px 0 0 8px; }
+        .right-strand .nucleotide.U { border-radius: 8px 0 0 8px; } /* U po prawej (rzadkie w tym modelu, ale możliwe) */
+
+        .backbone-connector {
+            position: absolute;
+            width: 4px;
+            height: 15px;
+            background-color: var(--backbone-color);
+            top: -10px;
+            z-index: -1;
+        }
+        .left-strand .backbone-connector { left: 8px; }
+        .right-strand .backbone-connector { right: 8px; }
+
+        /* --- Bonds and Animation States --- */
+        .bond-container {
+            width: 40px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            transition: width 0.5s ease;
+            position: relative;
+        }
+
+        .bond {
+            width: 100%;
+            height: 4px;
+            background: repeating-linear-gradient(90deg, #fff 0, #fff 4px, transparent 4px, transparent 8px);
+            opacity: 0.6;
+        }
+
+        .base-pair.unzipped .bond-container { width: 220px; }
+        .base-pair.unzipped .bond { opacity: 0; }
+
+        .new-strand-container {
+            position: absolute;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        .base-pair.replicated .new-strand-container { opacity: 1; }
+
+        .new-nucleotide {
+            opacity: 0;
+            transform: scale(0.5);
+            transition: all 0.3s ease-out;
+        }
+        .new-nucleotide.visible { opacity: 1; transform: scale(1); }
+
+        /* --- ENZYMES --- */
+        .enzyme {
+            position: absolute;
+            z-index: 20;
+            transition: top 0.4s linear, opacity 0.3s;
+            opacity: 0;
+            pointer-events: none;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-size: 0.7rem;
+            font-weight: bold;
+            text-shadow: 0 0 2px black;
+        }
+
+        #helicase {
+            width: 0;
+            height: 0;
+            border-left: 20px solid transparent;
+            border-right: 20px solid transparent;
+            border-top: 40px solid var(--enz-helicase);
+            left: 50%;
+            transform: translateX(-50%);
+        }
+
+        #primase {
+            width: 40px;
+            height: 40px;
+            background-color: var(--enz-primase);
+            border-radius: 50%;
+            box-shadow: 0 0 10px var(--enz-primase);
+        }
+
+        #polymerase-left, #polymerase-right {
+            width: 60px;
+            height: 40px;
+            background-color: var(--enz-polymerase);
+            border-radius: 20px;
+            opacity: 0;
+        }
+        #polymerase-left { transform: translateX(-40px); } 
+        #polymerase-right { transform: translateX(40px); }
+
+        #ligase {
+            width: 180px;
+            height: 20px;
+            background-color: var(--enz-ligase);
+            border-radius: 4px;
+            left: 50%;
+            transform: translateX(-50%);
+        }
+
+        /* --- Info Box --- */
+        .info-panel {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            width: 100%;
+            background: rgba(0, 0, 0, 0.85);
+            padding: 15px;
+            border-top: 2px solid #673AB7;
+            text-align: center;
+            z-index: 200;
+        }
+        .info-title { color: #FFC107; font-weight: bold; margin-bottom: 5px; font-size: 1.1rem; }
+        .info-desc { color: #eee; font-size: 0.95rem; }
+
+    </style>
+</head>
+<body>
+
+    <h1>Replikacja DNA</h1>
+    <p class="subtitle">Interaktywna lekcja: Helikaza, Prymaza (startery RNA), Polimeraza i Ligaza.</p>
+
+    <div class="legend-container">
+        <div class="legend-row">
+            <div class="legend-item"><div class="dot" style="background:var(--color-A)"></div>Adenina (A)</div>
+            <div class="legend-item"><div class="dot" style="background:var(--color-T)"></div>Tymina (T)</div>
+            <div class="legend-item"><div class="dot" style="background:var(--color-G)"></div>Guanina (G)</div>
+            <div class="legend-item"><div class="dot" style="background:var(--color-C)"></div>Cytozyna (C)</div>
+            <div class="legend-item"><div class="dot" style="background:var(--color-U)"></div><strong>Uracyl (U)</strong> - w RNA</div>
+        </div>
+        <div style="width: 100%; height: 1px; background: #ffffff33; margin: 5px 0;"></div>
+        <div class="legend-row">
+            <div class="legend-item"><div class="shape-helicase"></div><strong>Helikaza</strong> (rozplata)</div>
+            <div class="legend-item"><div class="shape-primase"></div><strong>Prymaza</strong> (startery RNA)</div>
+            <div class="legend-item"><div class="shape-polymerase"></div><strong>Polimeraza</strong> (buduje DNA)</div>
+            <div class="legend-item"><div class="shape-ligase"></div><strong>Ligaza</strong> (skleja)</div>
+        </div>
+    </div>
+
+    <div class="controls">
+        <button class="btn btn-A" onclick="addBase('A')">A</button>
+        <button class="btn btn-T" onclick="addBase('T')">T</button>
+        <button class="btn btn-G" onclick="addBase('G')">G</button>
+        <button class="btn btn-C" onclick="addBase('C')">C</button>
+        
+        <button id="btn-replicate" class="btn btn-action" onclick="runEnzymeSimulation()">🧬 Start Replikacji</button>
+        <button id="btn-reset" class="btn btn-reset" onclick="resetDNA()">Reset</button>
+    </div>
+
+    <div id="dna-workspace">
+        <div id="helicase" class="enzyme">HEL</div>
+        <div id="primase" class="enzyme">PRY</div>
+        <div id="polymerase-left" class="enzyme">POL</div>
+        <div id="polymerase-right" class="enzyme">POL</div>
+        <div id="ligase" class="enzyme">LIG</div>
+
+        <div id="main-molecule" class="dna-molecule"></div>
+    </div>
+    
+    <div style="height: 100px;"></div>
+
+    <div class="info-panel">
+        <div id="info-title" class="info-title">Laboratorium gotowe</div>
+        <div id="info-desc" class="info-desc">Dodaj co najmniej 5 nukleotydów, aby zobaczyć proces tworzenia startera RNA.</div>
+    </div>
+
+    <script>
+        const container = document.getElementById('main-molecule');
+        const infoTitle = document.getElementById('info-title');
+        const infoDesc = document.getElementById('info-desc');
+        const btnReplicate = document.getElementById('btn-replicate');
+        
+        const helicase = document.getElementById('helicase');
+        const primase = document.getElementById('primase');
+        const polLeft = document.getElementById('polymerase-left');
+        const polRight = document.getElementById('polymerase-right');
+        const ligase = document.getElementById('ligase');
+
+        let sequence = [];
+        let isReplicating = false;
+
+        const pairsDNA = { 'A': 'T', 'T': 'A', 'G': 'C', 'C': 'G' };
+        const pairsRNA = { 'A': 'U', 'T': 'A', 'G': 'C', 'C': 'G' }; // U zamiast T
+
+        const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+        function updateInfo(title, desc) {
+            infoTitle.innerText = title;
+            infoDesc.innerText = desc;
+        }
+
+        function addBase(base) {
+            if (isReplicating) return;
+
+            sequence.push(base);
+            renderPair(base, sequence.length - 1);
+            updateInfo("Budowanie nici matrycowej", `Dodano ${base}. Długość nici: ${sequence.length}.`);
+            window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' });
+        }
+
+        function renderPair(leftBase, index) {
+            const rightBase = pairsDNA[leftBase];
+            const pairDiv = document.createElement('div');
+            pairDiv.className = 'base-pair';
+            pairDiv.id = `pair-${index}`;
+            pairDiv.setAttribute('data-base-left', leftBase);
+            pairDiv.setAttribute('data-base-right', rightBase);
+
+            pairDiv.innerHTML = `
+                <div class="nucleotide left-strand ${leftBase}">
+                    ${leftBase}
+                    ${index > 0 ? '<div class="backbone-connector"></div>' : ''}
+                </div>
+                
+                <div class="bond-container">
+                    <div class="new-strand-container">
+                        <!-- Prawa Nowa (Komplementarna do Lewej Matrycy) -->
+                        <div class="nucleotide new-nucleotide right-strand" id="new-L-${index}">
+                            <!-- Wypełniane dynamicznie -->
+                        </div>
+                        
+                        <!-- Lewa Nowa (Komplementarna do Prawej Matrycy) -->
+                        <div class="nucleotide new-nucleotide left-strand" id="new-R-${index}">
+                            <!-- Wypełniane dynamicznie -->
+                        </div>
+                    </div>
+                    <div class="bond"></div>
+                </div>
+
+                <div class="nucleotide right-strand ${rightBase}">
+                    ${rightBase}
+                    ${index > 0 ? '<div class="backbone-connector"></div>' : ''}
+                </div>
+            `;
+            container.appendChild(pairDiv);
+        }
+
+        // Ustawia nukleotyd jako RNA lub DNA
+        function setNucleotideContent(element, base, type = 'DNA') {
+            element.className = element.className.replace(/\b[ATGCU]\b/g, ""); // usuń stare klasy baz
+            element.classList.remove('rna-primer');
+            
+            element.classList.add(base);
+            element.innerText = base;
+            element.innerHTML += '<div class="backbone-connector"></div>';
+            
+            if (type === 'RNA') {
+                element.classList.add('rna-primer');
+            }
+        }
+
+        async function runEnzymeSimulation() {
+            if (sequence.length < 4) {
+                alert("Nić jest za krótka! Dodaj minimum 4 zasady, aby zmieścić starter.");
+                return;
+            }
+            if (isReplicating) return;
+            isReplicating = true;
+            btnReplicate.disabled = true;
+            document.querySelectorAll('.btn-A, .btn-T, .btn-G, .btn-C').forEach(b => b.disabled = true);
+
+            const rows = document.querySelectorAll('.base-pair');
+            const startY = rows[0].offsetTop;
+            const rowHeight = rows[0].offsetHeight + 10;
+            
+            // Długość startera RNA (np. pierwsze 3 nukleotydy)
+            const primerLength = Math.min(3, sequence.length);
+
+            // --- ETAP 1: HELIKAZA ---
+            updateInfo("Etap 1: Helikaza", "Helikaza rozrywa wiązania wodorowe, tworząc widełki replikacyjne.");
+            helicase.style.opacity = 1;
+            helicase.style.top = (startY - 40) + 'px';
+            await sleep(500);
+
+            for (let i = 0; i < rows.length; i++) {
+                helicase.style.top = (startY + (i * rowHeight)) + 'px';
+                rows[i].classList.add('unzipped');
+                await sleep(200);
+            }
+            helicase.style.opacity = 0;
+            await sleep(500);
+
+            // --- ETAP 2: PRYMAZA (Startery RNA) ---
+            updateInfo("Etap 2: Prymaza", "Prymaza syntetyzuje krótkie startery RNA. Zauważ obecność URACYLU (U) zamiast Tyminy.");
+            primase.style.opacity = 1;
+            
+            // Prymaza buduje starter (pierwsze 'primerLength' zasad)
+            for (let i = 0; i < primerLength; i++) {
+                const currentTop = startY + (i * rowHeight);
+                primase.style.top = currentTop + 'px';
+                
+                // Lewa strona (Prymaza przyczepia się do lewej)
+                primase.style.left = '35%';
+                await sleep(150);
+                
+                // Tworzenie RNA (komplementarność z U)
+                const templateLeft = rows[i].getAttribute('data-base-left');
+                const baseRNA_Right = pairsRNA[templateLeft]; // Komplementarny do lewej
+                
+                const newRightEl = document.getElementById(`new-L-${i}`);
+                setNucleotideContent(newRightEl, baseRNA_Right, 'RNA');
+                newRightEl.classList.add('visible');
+                rows[i].classList.add('replicated');
+
+                // Prawa strona
+                primase.style.left = '65%';
+                await sleep(150);
+                
+                const templateRight = rows[i].getAttribute('data-base-right');
+                const baseRNA_Left = pairsRNA[templateRight]; // Komplementarny do prawej
+                
+                const newLeftEl = document.getElementById(`new-R-${i}`);
+                setNucleotideContent(newLeftEl, baseRNA_Left, 'RNA');
+                newLeftEl.classList.add('visible');
+
+                await sleep(300);
+            }
+            primase.style.opacity = 0;
+            await sleep(500);
+
+            // --- ETAP 3: POLIMERAZA DNA (Wydłużanie) ---
+            updateInfo("Etap 3: Polimeraza DNA III", "Polimeraza dołącza nukleotydy DNA do startera, wydłużając nową nić.");
+            polLeft.style.opacity = 1;
+            polRight.style.opacity = 1;
+
+            for (let i = primerLength; i < rows.length; i++) {
+                const currentTop = startY + (i * rowHeight);
+                polLeft.style.top = currentTop + 'px';
+                polLeft.style.left = '30%';
+                polRight.style.top = currentTop + 'px';
+                polRight.style.left = '70%';
+
+                // Tworzenie DNA
+                const templateLeft = rows[i].getAttribute('data-base-left');
+                const baseDNA_Right = pairsDNA[templateLeft];
+                
+                const templateRight = rows[i].getAttribute('data-base-right');
+                const baseDNA_Left = pairsDNA[templateRight];
+
+                const newRightEl = document.getElementById(`new-L-${i}`);
+                const newLeftEl = document.getElementById(`new-R-${i}`);
+                
+                setNucleotideContent(newRightEl, baseDNA_Right, 'DNA');
+                setNucleotideContent(newLeftEl, baseDNA_Left, 'DNA');
+                
+                rows[i].classList.add('replicated');
+                newRightEl.classList.add('visible');
+                newLeftEl.classList.add('visible');
+
+                await sleep(400);
+            }
+            polLeft.style.opacity = 0;
+            polRight.style.opacity = 0;
+            await sleep(500);
+
+            // --- ETAP 4: WYMIANA STARTERÓW (Polimeraza I) ---
+            updateInfo("Etap 4: Wymiana starterów", "Enzymy usuwają startery RNA i zastępują je DNA (U zmienia się w T).");
+            await sleep(1000);
+            
+            for (let i = 0; i < primerLength; i++) {
+                // Konwersja RNA -> DNA
+                const templateLeft = rows[i].getAttribute('data-base-left');
+                const templateRight = rows[i].getAttribute('data-base-right');
+                
+                const baseDNA_Right = pairsDNA[templateLeft];
+                const baseDNA_Left = pairsDNA[templateRight];
+                
+                const elRight = document.getElementById(`new-L-${i}`);
+                const elLeft = document.getElementById(`new-R-${i}`);
+
+                // Wizualny efekt zmiany
+                elRight.style.transform = "scale(1.2)";
+                elLeft.style.transform = "scale(1.2)";
+                await sleep(100);
+                
+                setNucleotideContent(elRight, baseDNA_Right, 'DNA');
+                setNucleotideContent(elLeft, baseDNA_Left, 'DNA');
+                
+                elRight.style.transform = "scale(1)";
+                elLeft.style.transform = "scale(1)";
+                await sleep(100);
+            }
+            await sleep(500);
+
+            // --- ETAP 5: LIGAZA ---
+            updateInfo("Etap 5: Ligaza", "Ligaza łączy fragmenty (zamyka przerwy w szkielecie).");
+            ligase.style.opacity = 1;
+            for (let i = 0; i < rows.length; i+=2) {
+                ligase.style.top = (startY + (i * rowHeight)) + 'px';
+                await sleep(50);
+            }
+            ligase.style.opacity = 0;
+
+            updateInfo("Replikacja Zakończona", "Proces kompletny. Z dwóch nici RNA (w starterach) i DNA powstały dwie cząsteczki DNA.");
+            btnReplicate.innerHTML = "Gotowe ✓";
+        }
+
+        function resetDNA() {
+            sequence = [];
+            isReplicating = false;
+            container.innerHTML = '';
+            [helicase, primase, polLeft, polRight, ligase].forEach(el => el.style.opacity = 0);
+            btnReplicate.disabled = false;
+            btnReplicate.innerHTML = "🧬 Start Replikacji";
+            document.querySelectorAll('.btn-A, .btn-T, .btn-G, .btn-C').forEach(b => b.disabled = false);
+            updateInfo("Laboratorium gotowe", "Zresetowano.");
+        }
+    </script>
+</body>
+</html>
